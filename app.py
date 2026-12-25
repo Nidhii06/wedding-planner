@@ -45,7 +45,7 @@ PRIORITY_OPTIONS = [
 
 
 load_dotenv()
-st.set_page_config(page_title=APP_TITLE, page_icon=None, layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title=APP_TITLE, page_icon=None, layout="wide", initial_sidebar_state="collapsed")
 
 
 def inject_css() -> None:
@@ -93,7 +93,8 @@ def inject_css() -> None:
             background: transparent;
         }
 
-        #MainMenu, footer {
+        #MainMenu, footer, [data-testid="stSidebar"], [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"] {
+            display: none !important;
             visibility: hidden;
         }
 
@@ -825,13 +826,6 @@ def hydrate_env_from_secrets() -> None:
             os.environ[key] = secret_value
 
 
-def apply_key_overrides(google_key: str, tavily_key: str) -> None:
-    if google_key.strip():
-        os.environ["GOOGLE_API_KEY"] = google_key.strip()
-    if tavily_key.strip():
-        os.environ["TAVILY_API_KEY"] = tavily_key.strip()
-
-
 def key_is_ready(name: str) -> bool:
     return bool(os.getenv(name))
 
@@ -866,20 +860,6 @@ def format_list_preview(items: list[str], fallback: str = "Flexible") -> str:
     preview = items[:2]
     suffix = f" +{len(items) - len(preview)}" if len(items) > len(preview) else ""
     return f"{', '.join(preview)}{suffix}"
-
-
-def render_key_badge(label: str, ready: bool) -> None:
-    status_class = "badge-ready" if ready else "badge-missing"
-    status_text = "Ready" if ready else "Missing"
-    st.markdown(
-        f"""
-        <div class="key-row">
-            <span>{label}</span>
-            <span class="badge {status_class}">{status_text}</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
 
 
 def render_header() -> None:
@@ -937,39 +917,6 @@ def render_dashboard_summary(runtime_ready: bool) -> None:
         """,
         unsafe_allow_html=True,
     )
-
-
-def render_sidebar() -> bool:
-    hydrate_env_from_secrets()
-
-    with st.sidebar:
-        st.markdown("### Runtime")
-        google_override = st.text_input("Google API key", type="password", key="google_key_override")
-        tavily_override = st.text_input("Tavily API key", type="password", key="tavily_key_override")
-        apply_key_overrides(google_override, tavily_override)
-
-        google_ready = key_is_ready("GOOGLE_API_KEY")
-        tavily_ready = key_is_ready("TAVILY_API_KEY")
-        render_key_badge("Google (Gemini)", google_ready)
-        render_key_badge("Tavily", tavily_ready)
-
-        st.divider()
-        st.markdown("### Demo Controls")
-        st.button("Load sample brief", width="stretch", on_click=load_sample_values)
-
-        if st.button("Refresh agent clients", width="stretch"):
-            load_agent_dependencies.clear()
-            st.toast("Agent clients refreshed.")
-
-        st.divider()
-        st.markdown("### Saved Runs")
-        if st.session_state.plans:
-            for plan in st.session_state.plans[:4]:
-                st.caption(f"{plan['title']} | {plan['created_at']}")
-        else:
-            st.caption("No runs yet.")
-
-    return google_ready and tavily_ready
 
 
 @st.cache_resource(show_spinner=False)
@@ -1291,10 +1238,11 @@ def main() -> None:
     initialize_state()
     render_header()
 
-    runtime_ready = render_sidebar()
+    hydrate_env_from_secrets()
+    runtime_ready = all(key_is_ready(key) for key in REQUIRED_KEYS)
 
     if not runtime_ready:
-        st.warning("Add Google and Tavily API keys in `.env`, Streamlit secrets, or the sidebar to run the live agents.")
+        st.warning("Planner is temporarily unavailable: missing server configuration (`GOOGLE_API_KEY` / `TAVILY_API_KEY`). Add them in Streamlit Secrets or `.env`.")
 
     render_dashboard_summary(runtime_ready=runtime_ready)
 
