@@ -1,0 +1,6 @@
+# Runtime dependencies
+langchain>=1.7.1
+langchain-google-genai>=4.6.1
+python-dotenv>=1.2.4
+streamlit>=1.69.0
+tavily>=1.1.0
